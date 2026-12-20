@@ -1,15 +1,15 @@
 {
-  "phase": "tests",
+  "phase": "documentation",
   "completed": [
     "setup",
-    "implementation"
+    "implementation",
+    "tests"
   ],
   "pending": [
-    "tests",
     "documentation",
     "push"
   ],
-  "last_verified_commit": "c49fe2c0094ba7e4b8fb1dd308f9edf208cf1e70",
-  "tests": "build and help passed",
+  "last_verified_commit": "0f4bbae47a372d6c4f7339f5cbd229d3f86e0540",
+  "tests": "suite passed",
   "blockers": []
 }
