@@ -1,0 +1,48 @@
+.TH LINEGUARD 1
+.SH NAME
+lineguard \- find text defects before committing generated files
+.SH SYNOPSIS
+.B lineguard [options] lint|summary|check FILE
+.SH DESCRIPTION
+Use - for stdin.
+Lint prints line numbers and reasons.
+Summary counts affected lines.
+Check returns 3 for any defect.
+Flags include lines exceeding the byte limit, trailing spaces or tabs, NUL bytes and missing final LF.
+CRLF is accepted.
+The scanner uses constant memory and measures bytes independently of display width.
+.SH OPTIONS
+.TP
+.B \-\-config FILE
+Read literal limit and color settings from FILE. Must come first.
+.TP
+.B \-\-limit N
+Decimal integer from 0 to 999999999 without leading zeros. Default 100.
+.TP
+.B \-\-output NEWFILE
+Publish a plain report without overwriting. Requires hard links.
+.TP
+.B \-\-quiet
+Discard standard reports unless an output path was given.
+.TP
+.B \-\-color auto|always|never
+Auto uses color on a terminal unless NO_COLOR is nonempty.
+.TP
+.B \-\-plain
+Disable color.
+.TP
+.B \-\-dry\-run
+Print a plan without starting the engine.
+.TP
+.B \-\-help
+Print usage.
+.SH FILES
+$XDG_CONFIG_HOME/lineguard/config defaults under ~/.config.
+Use one key=value per line. Start comments with #.
+.SH EXAMPLE
+.nf
+printf 'clean\entrailing \enunfinished' | bin/lineguard lint -
+.fi
+.SH EXIT STATUS
+0 success, 1 operational failure, 2 invalid input arguments, 3 policy
+violation, 75 report directory locked.
