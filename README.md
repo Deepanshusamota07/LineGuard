@@ -2,6 +2,16 @@
 
 Find text defects before committing generated files.
 
+## Single-file usage
+
+The executable and all application logic live in [`lineguard.sh`](lineguard.sh).
+Copy just that file to a Linux machine and run `bash lineguard.sh --help`.
+The original `bin/lineguard` command is a symlink to the same script.
+
+Bash compiles the embedded C11 code on demand with `cc` and reuses it
+under `${XDG_CACHE_HOME:-$HOME/.cache}/lineguard/`. Use a private, executable
+cache directory. Make is optional for normal use.
+
 ## Quick start
 
 Linux with Bash 4.4+, Make, a C11 compiler, GNU coreutils, awk and
@@ -26,9 +36,8 @@ Flags include lines exceeding the byte limit, trailing spaces or tabs, NUL bytes
 CRLF is accepted.
 The scanner uses constant memory and measures bytes independently of display width.
 
-The Bash entry point validates options in `lib/options.sh` and dispatches
-through `lib/actions.sh`. The C engine in `src/engine.c` produces plain
-reports. Color is automatic on terminals unless NO_COLOR is set.
+The script validates options and dispatches commands to the embedded C engine.
+Reports use plain text. Color is automatic on terminals unless NO_COLOR is set.
 
 ## Automation
 
