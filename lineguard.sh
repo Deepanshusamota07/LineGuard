@@ -3,91 +3,8 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 
-# Native implementation. Keep the quoted delimiter so Bash leaves C intact.
-native_source() {
-    cat <<'END_NATIVE_C'
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
-struct line {
-    size_t bytes;
-    int trailing, nul;
-};
-
-static int inspect(struct line row, size_t number, size_t limit, int unfinished, int verbose)
-{
-    int wide = row.bytes > limit;
-    if (!(wide || row.trailing || row.nul || unfinished)) return 0;
-    if (verbose)
-        printf("line=%zu bytes=%zu%s%s%s%s\n", number, row.bytes,
-               wide ? " long" : "", row.trailing ? " whitespace" : "",
-               row.nul ? " NUL" : "", unfinished ? " missing-LF" : "");
-    return 1;
-}
-
-int main(int argc, char **argv)
-{
-    if (argc != 3) return 2;
-    size_t limit = strtoul(argv[2], NULL, 10), lines = 0, issues = 0;
-    int verbose = !strcmp(argv[1],"lint"), ch;
-    struct line row = {0};
-    /* Delay CR by one byte so a CRLF pair counts as a single delimiter. */
-    int cr = 0;
-    while ((ch = getchar()) != EOF) {
-        if (ch == '\n') {
-            issues += inspect(row, ++lines, limit, 0, verbose);
-            row = (struct line){0};
-            cr = 0;
-            continue;
-        }
-        if (cr) {
-            row.bytes++;
-            row.trailing = 1;
-        }
-        cr = ch == '\r';
-        if (!cr) {
-            row.bytes++;
-            row.trailing = ch == ' ' || ch == '\t';
-            row.nul |= ch == 0;
-        }
-    }
-    if (ferror(stdin)) return 1;
-    if (cr) { row.bytes++; row.trailing = 1; }
-    if (row.bytes) issues += inspect(row, ++lines, limit, 1, verbose);
-    printf("lines=%zu flagged=%zu\n", lines, issues);
-    if (fflush(stdout) || ferror(stdout)) return 1;
-    return !strcmp(argv[1],"check") && issues ? 3 : 0;
-}
-END_NATIVE_C
-}
-
-# Compile once per source revision. Publish atomically for concurrent runs.
-prepare_engine() {
-    local cache digest
-    cache="${XDG_CACHE_HOME:-$HOME/.cache}/lineguard"
-    digest=$(native_source | sha256sum)
-    engine="$cache/${digest%% *}"
-    mkdir -p -- "$cache"
-    if [[ ! -O $cache || -L $cache || $(stat -c %a -- "$cache") != 700 ]]; then
-        printf 'Expected a private cache directory (0700) at %s\n' "$cache" >&2
-        return 1
-    fi
-    if [[ ! -x $engine ]]; then
-        (
-            stage=$(mktemp -d -- "$cache/.compile.XXXXXXXX")
-            trap 'rm -rf -- "$stage"' EXIT
-            native_source | "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Wpedantic -x c - -o "$stage/program"
-            mv -fT -- "$stage/program" "$engine"
-        )
-    fi
-}
-
-if [[ ${1-} == --build ]]; then
-    prepare_engine
-    exit 0
-fi
-
+# Older checkouts used --build to prepare a binary. Bash runs directly.
+if [[ ${1-} == --build ]]; then exit 0; fi
 
 # --- Options ---
 fail() { printf '%s\n' "$2" >&2; exit "$1"; }
@@ -156,11 +73,48 @@ esac
 ((${#args[@]} == 1)) || fail 2 'Expected one FILE'
 input=${args[0]}
 [[ $input == - || ( -f $input && -r $input ) ]] || fail 1 'Expected a readable file'
+# Read bytes in bounded chunks so NULs and a missing final LF survive.
+inspect() {
+    od -An -v -tu1 | awk -v mode="$action" -v limit="$limit" '
+    function finish(unfinished, flags) {
+        lines++
+        flags = (width > limit ? " long" : "") (space ? " whitespace" : "") \
+                (nul ? " NUL" : "") (unfinished ? " missing-LF" : "")
+        if (flags != "") {
+            issues++
+            if (mode == "lint") printf "line=%d bytes=%d%s\n",lines,width,flags
+        }
+        width=space=nul=cr=0
+    }
+    {
+        for (i=1; i<=NF; i++) {
+            byte=$i
+            if (byte == 10) { finish(0); continue }
+            if (cr) { width++; space=1 }
+            cr=(byte == 13)
+            if (cr) continue
+            width++
+            space=(byte == 32 || byte == 9)
+            if (byte == 0) nul=1
+        }
+    }
+    END {
+        if (cr) { width++; space=1 }
+        if (width) finish(1)
+        printf "lines=%d flagged=%d\n",lines,issues
+        if (mode == "check" && issues) exit 3
+    }' || {
+        local -a status=("${PIPESTATUS[@]}")
+        ((status[0] == 0)) || return 1
+        return "${status[1]}"
+    }
+}
+
 run() {
     if [[ $input == - ]]; then
-        "$engine" "$action" "$limit"
+        inspect
     else
-        "$engine" "$action" "$limit" < "$input"
+        inspect < "$input"
     fi
 }
 
@@ -170,8 +124,6 @@ if ((dry)); then
     printf '(limit %s, output %q)\n' "$limit" "${output:-stdout}"
     exit 0
 fi
-
-prepare_engine
 
 # Keep machine-readable reports free of terminal control sequences.
 if [[ -n $output ]]; then

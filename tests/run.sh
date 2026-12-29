@@ -56,4 +56,8 @@ expect 0 --output report "${sample[@]}"
 cp report original
 expect 1 --output report "${sample[@]}"
 cmp original report
+printf 'x\r\ny\t\r\n\0\n' >bytes
+expect 0 lint bytes
+grep -qx 'lines=3 flagged=2' out
+grep -qx 'line=3 bytes=1 NUL' out
 echo "PASS $checks exit checks plus content assertions"

@@ -8,17 +8,15 @@ The executable and all application logic live in [`lineguard.sh`](lineguard.sh).
 Copy just that file to a Linux machine and run `bash lineguard.sh --help`.
 The original `bin/lineguard` command is a symlink to the same script.
 
-Bash compiles the embedded C11 code on demand with `cc` and reuses it
-under `${XDG_CACHE_HOME:-$HOME/.cache}/lineguard/`. Use a private, executable
-cache directory. Make is optional for normal use.
+Run the Bash script directly. No C compiler or build step is required.
+Make is optional for running the tests.
 
 ## Quick start
 
-Linux with Bash 4.4+, Make, a C11 compiler, GNU coreutils, awk and
+Linux with Bash 4.4+, GNU coreutils, awk and
 util-linux (flock). Run from the checkout as an ordinary user.
 
 ```bash
-make
 make test
 printf 'clean\ntrailing \nunfinished' | bin/lineguard lint -
 bin/lineguard --limit 200 check README.md
@@ -36,7 +34,7 @@ Flags include lines exceeding the byte limit, trailing spaces or tabs, NUL bytes
 CRLF is accepted.
 The scanner uses constant memory and measures bytes independently of display width.
 
-The script validates options and dispatches commands to the embedded C engine.
+Bash streams decimal bytes from GNU od into awk so the scanner can detect NULs and handle CRLF without buffering whole lines.
 Reports use plain text. Color is automatic on terminals unless NO_COLOR is set.
 
 ## Automation
