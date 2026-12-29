@@ -1,8 +1,8 @@
 # Progress
 
 - **phase** complete
-- **completed** setup, implementation, tests, documentation, push
+- **completed** setup, implementation, tests, documentation, push, single-file conversion
 - **pending** none
-- **last verified commit** 311f609bf6626b4fad191dca748bd912a74a2e31
-- **tests** suite and remote verified
+- **last verified commit** c81f715b9739ae4c1e8588859fa6b26010bbf835
+- **tests** CLI suite passed via standalone script and compatibility symlink
 - **blockers** none
